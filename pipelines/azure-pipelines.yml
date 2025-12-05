@@ -1,0 +1,36 @@
+trigger: 
+- feature/*
+- main  
+
+pool: 
+  name: infra-agent
+steps: 
+
+- task: TerraformTask@5
+  displayName: terraform init 
+  inputs:
+    provider: 'azurerm'
+    command: 'init'
+    workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
+    backendServiceArm: 'testvb'
+    backendAzureRmStorageAccountName: 'rockbackend31'
+    backendAzureRmContainerName: 'tfstate'
+    backendAzureRmKey: 'dev.terraform.tfstate'
+
+- task: TerraformTask@5
+  displayName: terraform plan
+  inputs:
+    provider: 'azurerm'
+    command: 'plan'
+    workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
+    environmentServiceNameAzureRM: 'testvb'
+
+- task: TerraformTask@5
+  displayName: terraform apply
+  condition: eq(variables['Build.SourceBranch'], 'refs/heads/main')
+  inputs:
+    provider: 'azurerm'
+    command: 'apply'
+    workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
+    environmentServiceNameAzureRM: 'testvb'
+
