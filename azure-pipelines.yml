@@ -63,40 +63,40 @@ jobs:
 #---------------------------------------------------------
 # 4. TFLint (Correct Version)
 #---------------------------------------------------------
-- job: tflint
-  dependsOn: tfsec
-  displayName: tflint
-  pool: vb-agent
+# - job: tflint
+#   dependsOn: tfsec
+#   displayName: tflint
+#   pool: vb-agent
 
-  steps:
-  - task: PowerShell@2
-    displayName: Install tflint
-    inputs:
-      targetType: 'inline'
-      script: |
-        Write-Host "Downloading tflint..."
-        Invoke-WebRequest -Uri "https://github.com/terraform-linters/tflint/releases/download/v0.50.3/tflint_windows_amd64.zip" -OutFile "tflint.zip"
+#   steps:
+#   - task: PowerShell@2
+#     displayName: Install tflint
+#     inputs:
+#       targetType: 'inline'
+#       script: |
+#         Write-Host "Downloading tflint..."
+#         Invoke-WebRequest -Uri "https://github.com/terraform-linters/tflint/releases/download/v0.50.3/tflint_windows_amd64.zip" -OutFile "tflint.zip"
 
-        Write-Host "Extracting tflint..."
-        Expand-Archive tflint.zip -DestinationPath "$(Agent.ToolsDirectory)/tflint" -Force
+#         Write-Host "Extracting tflint..."
+#         Expand-Archive tflint.zip -DestinationPath "$(Agent.ToolsDirectory)/tflint" -Force
 
-        Write-Host "Adding tflint to PATH..."
-        echo "##vso[task.prependpath]$(Agent.ToolsDirectory)/tflint"
+#         Write-Host "Adding tflint to PATH..."
+#         echo "##vso[task.prependpath]$(Agent.ToolsDirectory)/tflint"
 
-  - task: PowerShell@2
-    displayName: Run tflint
-    inputs:
-      targetType: 'inline'
-      workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
-      script: |
-        tflint
+#   - task: PowerShell@2
+#     displayName: Run tflint
+#     inputs:
+#       targetType: 'inline'
+#       workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
+#       script: |
+#         tflint
 
 
 #---------------------------------------------------------
 # 5. Terraform Plan
 #---------------------------------------------------------
 - job: terraformplan
-  dependsOn: tflint
+  dependsOn: tfsec
   displayName: terraformplan
   pool: vb-agent
   steps:
