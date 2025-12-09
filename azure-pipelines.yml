@@ -49,23 +49,22 @@ jobs:
       version: 'v1.26.0'
       dir: '$(System.DefaultWorkingDirectory)/environments/dev'
 
-- job: tflint
+- job: tflint 
   dependsOn: tfsec
   displayName: tflint
+  pool: vb-agent
   steps:
   - task: PowerShell@2
-    displayName: Install & Run TFLint
     inputs:
       targetType: 'inline'
       script: |
-        Invoke-WebRequest -Uri "https://raw.githubusercontent.com/terraform-linters/tflint/master/install.ps1" -OutFile "install.ps1"
-        powershell -ExecutionPolicy Bypass -File .\install.ps1
-        tflint --version
+        winget install TerraformLinters.tflint
+        tflint
       workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
 
 
 - job: terraformplan
-  dependsOn: tfsec
+  dependsOn: tflint
   displayName: terraformplan
   pool: vb-agent
   steps:
