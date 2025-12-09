@@ -78,7 +78,7 @@ jobs:
 - job: Manualjob
   displayName: Manualjob
   dependsOn: terraformplan
-  pool: vb-agent
+  pool: server
   steps: 
   - task: ManualValidation@1
     inputs:
