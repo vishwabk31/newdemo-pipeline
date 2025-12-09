@@ -4,9 +4,9 @@ pool: vb-agent
 
 jobs:
 
-# ------------------ INIT BEFORE VALIDATE ------------------
+# ------------------ 1) INIT BEFORE VALIDATE (Real Backend INIT) ------------------
 - job: terraform_init_before_validate
-  displayName: Terraform Init (Before Validate)
+  displayName: Terraform Init (Backend)
   steps:
   - task: TerraformTask@5
     inputs:
@@ -19,21 +19,21 @@ jobs:
       backendAzureRmKey: 'dev.terraform.tfstate'
 
 
-# ------------------ VALIDATE ------------------
+# ------------------ 2) VALIDATE ------------------
 - job: terraform_validate
   dependsOn: terraform_init_before_validate
   displayName: Terraform Validate
   steps:
 
-  # --- Step 1: Install modules ---
+  # Init ONLY for modules (NO BACKEND)
   - task: TerraformTask@5
     inputs:
       provider: 'azurerm'
       command: 'init'
       workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
-      commandOptions: '-upgrade'
+      commandOptions: '-upgrade -backend=false'
 
-  # --- Step 2: Now validate will work ---
+  # Validate Works Now
   - task: TerraformTask@5
     inputs:
       provider: 'azurerm'
@@ -41,8 +41,7 @@ jobs:
       workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
 
 
-
-# ------------------ TERRAFORM FMT ------------------
+# ------------------ 3) TERRAFORM FMT ------------------
 - job: terraform_fmt
   dependsOn: terraform_validate
   displayName: Terraform Format Check
@@ -54,10 +53,9 @@ jobs:
       workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
       outputTo: 'console'
       customCommand: 'fmt -check'
-      environmentServiceNameAzureRM: 'demo'
 
 
-# ------------------ TFSEC ------------------
+# ------------------ 4) TFSEC ------------------
 - job: tfsec
   dependsOn: terraform_fmt
   displayName: TFSEC Scan
@@ -68,7 +66,7 @@ jobs:
       dir: '$(System.DefaultWorkingDirectory)/environments/dev'
 
 
-# ------------------ TFLINT ------------------
+# ------------------ 5) TFLINT ------------------
 - job: tflint
   dependsOn: tfsec
   displayName: TFLint Scan
@@ -83,7 +81,7 @@ jobs:
       workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
 
 
-# ------------------ INIT BEFORE PLAN ------------------
+# ------------------ 6) INIT BEFORE PLAN ------------------
 - job: terraform_init_again
   dependsOn: tflint
   displayName: Terraform Init (Before Plan)
@@ -99,7 +97,7 @@ jobs:
       backendAzureRmKey: 'dev.terraform.tfstate'
 
 
-# ------------------ TERRAFORM PLAN ------------------
+# ------------------ 7) PLAN ------------------
 - job: terraform_plan
   dependsOn: terraform_init_again
   displayName: Terraform Plan
@@ -112,23 +110,25 @@ jobs:
       environmentServiceNameAzureRM: 'demo'
 
 
-# ------------------ MANUAL APPROVAL ------------------
+# ------------------ 8) MANUAL APPROVAL ------------------
 - job: manual_approval
   dependsOn: terraform_plan
-  pool: server
   displayName: Manual Approval Required
+  pool: server
   steps:
   - task: ManualValidation@1
     inputs:
       notifyUsers: 'vishwabandhu.kumar@gmail.com'
 
 
-# ------------------ TERRAFORM APPLY ------------------
+# ------------------ 9) APPLY ------------------
 - job: terraform_apply
   dependsOn: manual_approval
   displayName: Terraform Apply
   pool: vb-agent
   steps:
+
+  # FINAL INIT
   - task: TerraformTask@5
     inputs:
       provider: 'azurerm'
@@ -139,6 +139,7 @@ jobs:
       backendAzureRmContainerName: 'tfstate'
       backendAzureRmKey: 'dev.terraform.tfstate'
 
+  # APPLY
   - task: TerraformTask@5
     inputs:
       provider: 'azurerm'
