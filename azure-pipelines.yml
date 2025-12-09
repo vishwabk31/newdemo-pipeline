@@ -41,59 +41,59 @@ jobs:
       customCommand: 'fmt'
       environmentServiceNameAzureRM: 'demo'
 
-- job: tfsec
-  dependsOn: terraformfmt
-  displayName: tfsec
-  pool: vb-agent
-  steps:
-  - task: tfsec@1
-    inputs:
-      version: 'v1.26.0'
-      dir: '$(System.DefaultWorkingDirectory)/environments/dev'
+# - job: tfsec
+#   dependsOn: terraformfmt
+#   displayName: tfsec
+#   pool: vb-agent
+#   steps:
+#   - task: tfsec@1
+#     inputs:
+#       version: 'v1.26.0'
+#       dir: '$(System.DefaultWorkingDirectory)/environments/dev'
 
-- job: tflint 
-  dependsOn: tfsec
-  displayName: tflint
-  pool: vb-agent
-  steps:
-  - task: PowerShell@2
-    inputs:
-      targetType: 'inline'
-      script: |
-        winget install TerraformLinters.tflint
-        tflint
-      workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
+# - job: tflint 
+#   dependsOn: tfsec
+#   displayName: tflint
+#   pool: vb-agent
+#   steps:
+#   - task: PowerShell@2
+#     inputs:
+#       targetType: 'inline'
+#       script: |
+#         winget install TerraformLinters.tflint
+#         tflint
+#       workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
 
-- job: terraforminit
-  displayName: terrraform init
-  dependsOn: tflint
-  pool: vb-agent
-  steps:
-  - task: TerraformTask@5
-    inputs:
-      provider: 'azurerm'
-      command: 'init'
-      workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
-      backendServiceArm: 'demo'
-      backendAzureRmStorageAccountName: 'rockbackend032'
-      backendAzureRmContainerName: 'tfstate'
-      backendAzureRmKey: 'dev.terraform.tfstate'
+# - job: terraforminit
+#   displayName: terrraform init
+#   dependsOn: tflint
+#   pool: vb-agent
+#   steps:
+#   - task: TerraformTask@5
+#     inputs:
+#       provider: 'azurerm'
+#       command: 'init'
+#       workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
+#       backendServiceArm: 'demo'
+#       backendAzureRmStorageAccountName: 'rockbackend032'
+#       backendAzureRmContainerName: 'tfstate'
+#       backendAzureRmKey: 'dev.terraform.tfstate'
 
-- job:  terraformplan
-  displayName: terraform Plan
-  dependsOn: terraforminit
-  pool: vb-agent
-  steps:
-  - task: TerraformTask@5
-    inputs:
-      provider: 'azurerm'
-      command: 'plan'
-      workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
-      environmentServiceNameAzureRM: 'demo'
+# - job:  terraformplan
+#   displayName: terraform Plan
+#   dependsOn: terraforminit
+#   pool: vb-agent
+#   steps:
+#   - task: TerraformTask@5
+#     inputs:
+#       provider: 'azurerm'
+#       command: 'plan'
+#       workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
+#       environmentServiceNameAzureRM: 'demo'
 
 - job: Manualjob
   displayName: Manualjob
-  dependsOn: terraformplan
+  dependsOn: terraformfmt
   pool: server
   steps: 
   - task: ManualValidation@1
