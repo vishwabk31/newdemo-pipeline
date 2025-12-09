@@ -52,14 +52,16 @@ jobs:
 - job: tflint
   dependsOn: tfsec
   displayName: tflint
-  steps:    
+  steps:
   - task: PowerShell@2
+    displayName: Install & Run TFLint
     inputs:
       targetType: 'inline'
       script: |
-        winget install TerraformLinters.tflint
+        winget install TerraformLinters.tflint -e --silent
         tflint
-        workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
+      workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
+
 
 - job: terraformplan
   dependsOn: tfsec
