@@ -1,9 +1,12 @@
 pool: vb-agent
 
-trigger: none 
- 
+trigger: none
+
 jobs:
 
+#---------------------------------------------------------
+# 1. Terraform Validate
+#---------------------------------------------------------
 - job: terraformvalidate
   displayName: terraform validate
   steps:
@@ -27,6 +30,9 @@ jobs:
       workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
 
 
+#---------------------------------------------------------
+# 2. Terraform FMT
+#---------------------------------------------------------
 - job: terraformfmt
   dependsOn: terraformvalidate
   displayName: terraform fmt
@@ -40,6 +46,10 @@ jobs:
       customCommand: 'fmt'
       environmentServiceNameAzureRM: 'demo'
 
+
+#---------------------------------------------------------
+# 3. TFSEC
+#---------------------------------------------------------
 - job: tfsec
   dependsOn: terraformfmt
   displayName: Tfsec
@@ -49,26 +59,49 @@ jobs:
       version: 'v1.26.0'
       dir: '$(System.DefaultWorkingDirectory)/environments/dev'
 
-- job: tflint 
+
+#---------------------------------------------------------
+# 4. TFLint (Correct Version)
+#---------------------------------------------------------
+- job: tflint
   dependsOn: tfsec
   displayName: tflint
   pool: vb-agent
+
   steps:
   - task: PowerShell@2
+    displayName: Install tflint
     inputs:
       targetType: 'inline'
       script: |
-        winget install TerraformLinters.tflint
-        tflint
+        Write-Host "Downloading tflint..."
+        Invoke-WebRequest -Uri "https://github.com/terraform-linters/tflint/releases/download/v0.50.3/tflint_windows_amd64.zip" -OutFile "tflint.zip"
+
+        Write-Host "Extracting tflint..."
+        Expand-Archive tflint.zip -DestinationPath "$(Agent.ToolsDirectory)/tflint" -Force
+
+        Write-Host "Adding tflint to PATH..."
+        echo "##vso[task.prependpath]$(Agent.ToolsDirectory)/tflint"
+
+  - task: PowerShell@2
+    displayName: Run tflint
+    inputs:
+      targetType: 'inline'
       workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
+      script: |
+        tflint
 
 
+#---------------------------------------------------------
+# 5. Terraform Plan
+#---------------------------------------------------------
 - job: terraformplan
   dependsOn: tflint
   displayName: terraformplan
   pool: vb-agent
   steps:
   - task: TerraformTask@5
+    displayName: Terraform Init for Plan
     inputs:
       provider: 'azurerm'
       command: 'init'
@@ -79,27 +112,37 @@ jobs:
       backendAzureRmKey: 'dev.terraform.tfstate'
 
   - task: TerraformTask@5
+    displayName: Terraform Plan
     inputs:
       provider: 'azurerm'
       command: 'plan'
       workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
       environmentServiceNameAzureRM: 'demo'
 
+
+#---------------------------------------------------------
+# 6. Manual Approval
+#---------------------------------------------------------
 - job: Manualjob
-  displayName: Manualjob
-  dependsOn: terraformplan   # FIXED
+  displayName: Manual Approval
+  dependsOn: terraformplan
   pool: server
   steps:
   - task: ManualValidation@1
     inputs:
       notifyUsers: 'vishwabandhu.kumar@gmail.com'
 
+
+#---------------------------------------------------------
+# 7. Terraform Apply
+#---------------------------------------------------------
 - job: terraformapply
-  displayName: terraformapply
+  displayName: terraform apply
   dependsOn: Manualjob
   pool: vb-agent
   steps:
   - task: TerraformTask@5
+    displayName: Terraform Init for Apply
     inputs:
       provider: 'azurerm'
       command: 'init'
@@ -110,6 +153,7 @@ jobs:
       backendAzureRmKey: 'dev.terraform.tfstate'
 
   - task: TerraformTask@5
+    displayName: Terraform Apply
     inputs:
       provider: 'azurerm'
       command: 'apply'
