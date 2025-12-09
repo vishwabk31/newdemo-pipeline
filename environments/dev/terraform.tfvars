@@ -15,6 +15,15 @@ rgs = {
       env = "dev"
     }
   }
+
+      rg3 = {
+    name       = "rg-dev-todoapp-rock33"
+    location   = "west us"
+    managed_by = "Terraform"
+    tags = {
+      env = "dev"
+    }
+  }
 }
 
 # networks = {
