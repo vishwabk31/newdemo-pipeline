@@ -1,9 +1,55 @@
-trigger: none 
 pool: vb-agent
-jobs: 
 
-- job:  terraform_init_before_validate
-  displayName: Terraform Init (Before Validate)
+trigger: none 
+ 
+jobs:
+
+- job: terraformvalidate
+  displayName: terraform validate
+  steps:
+  - task: TerraformTask@5
+    inputs:
+      provider: 'azurerm'
+      command: 'validate'
+      workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
+
+- job: terraformfmt
+  dependsOn: terraformvalidate
+  displayName: terraform fmt
+  steps:
+  - task: TerraformTask@5
+    inputs:
+      provider: 'azurerm'
+      command: 'custom'
+      workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
+      outputTo: 'console'
+      customCommand: 'fmt'
+      environmentServiceNameAzureRM: 'demo'
+
+- job: tfsec
+  dependsOn: terraformfmt
+  displayName: Tfsec
+  steps:
+  - task: tfsec@1
+    inputs:
+      version: 'v1.26.0'
+      dir: '$(System.DefaultWorkingDirectory)/environments/dev'
+
+- job: tflint
+  dependsOn: tfsec
+  displayName: tflint
+  steps:    
+  - task: PowerShell@2
+    inputs:
+      targetType: 'inline'
+      script: |
+        winget install TerraformLinters.tflint
+        tflint
+        workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
+
+- job: terraformplan
+  dependsOn: tfsec
+  displayName: terraformplan
   pool: vb-agent
   steps:
   - task: TerraformTask@5
@@ -16,86 +62,18 @@ jobs:
       backendAzureRmContainerName: 'tfstate'
       backendAzureRmKey: 'dev.terraform.tfstate'
 
-- job: terraformvalidate
-  displayName: terraform validate
-  dependsOn: terraform_init_before_validate
-  pool: vb-agent
-  steps:
   - task: TerraformTask@5
     inputs:
       provider: 'azurerm'
-      command: 'validate'
+      command: 'plan'
       workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
-
-- job: terraformfmt
-  dependsOn: terraformvalidate
-  displayName: terraformfmt
-  pool: vb-agent
-  steps:
-  - task: TerraformTask@5
-    inputs:
-      provider: 'azurerm'
-      command: 'custom'
-      workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
-      outputTo: 'console'
-      customCommand: 'fmt'
       environmentServiceNameAzureRM: 'demo'
-
-# - job: tfsec
-#   dependsOn: terraformfmt
-#   displayName: tfsec
-#   pool: vb-agent
-#   steps:
-#   - task: tfsec@1
-#     inputs:
-#       version: 'v1.26.0'
-#       dir: '$(System.DefaultWorkingDirectory)/environments/dev'
-
-# - job: tflint 
-#   dependsOn: tfsec
-#   displayName: tflint
-#   pool: vb-agent
-#   steps:
-#   - task: PowerShell@2
-#     inputs:
-#       targetType: 'inline'
-#       script: |
-#         winget install TerraformLinters.tflint
-#         tflint
-#       workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
-
-# - job: terraforminit
-#   displayName: terrraform init
-#   dependsOn: tflint
-#   pool: vb-agent
-#   steps:
-#   - task: TerraformTask@5
-#     inputs:
-#       provider: 'azurerm'
-#       command: 'init'
-#       workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
-#       backendServiceArm: 'demo'
-#       backendAzureRmStorageAccountName: 'rockbackend032'
-#       backendAzureRmContainerName: 'tfstate'
-#       backendAzureRmKey: 'dev.terraform.tfstate'
-
-# - job:  terraformplan
-#   displayName: terraform Plan
-#   dependsOn: terraforminit
-#   pool: vb-agent
-#   steps:
-#   - task: TerraformTask@5
-#     inputs:
-#       provider: 'azurerm'
-#       command: 'plan'
-#       workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
-#       environmentServiceNameAzureRM: 'demo'
 
 - job: Manualjob
   displayName: Manualjob
-  dependsOn: terraformfmt
+  dependsOn: terraformplan   # FIXED
   pool: server
-  steps: 
+  steps:
   - task: ManualValidation@1
     inputs:
       notifyUsers: 'vishwabandhu.kumar@gmail.com'
@@ -121,4 +99,3 @@ jobs:
       command: 'apply'
       workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
       environmentServiceNameAzureRM: 'demo'
- 
