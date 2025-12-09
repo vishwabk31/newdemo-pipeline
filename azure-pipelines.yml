@@ -4,6 +4,19 @@ trigger: none
  
 jobs:
 
+- job: terraformbeforevalidate
+  displayName: Terraform(Beforevalidate)
+  steps:
+  - task: TerraformTask@5
+    inputs:
+      provider: 'azurerm'
+      command: 'init'
+      workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
+      backendServiceArm: 'demo'
+      backendAzureRmStorageAccountName: 'rockbackend032'
+      backendAzureRmContainerName: 'tfstate'
+      backendAzureRmKey: 'dev.terraform.tfstate'
+      
 - job: terraformvalidate
   displayName: terraform validate
   steps:
