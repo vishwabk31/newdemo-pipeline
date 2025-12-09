@@ -1,8 +1,24 @@
 trigger: none 
 pool: vb-agent
 jobs: 
+
+- job:  terraformbeforevalidateinit
+  displayName: terraformbeforevalidateinit
+  pool: vb-agent
+  steps:
+  - task: TerraformTask@5
+    inputs:
+      provider: 'azurerm'
+      command: 'init'
+      workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
+      backendServiceArm: 'demo'
+      backendAzureRmStorageAccountName: 'rockbackend031'
+      backendAzureRmContainerName: 'tfstate'
+      backendAzureRmKey: 'dev.terraform.tfstate'
+
 - job: terraformvalidate
   displayName: terraform validate
+  dependsOn: terraformbeforevalidateinit
   pool: vb-agent
   steps:
   - task: TerraformTask@5
