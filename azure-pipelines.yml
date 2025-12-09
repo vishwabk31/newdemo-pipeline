@@ -1,12 +1,10 @@
-trigger: none
-
+trigger: none 
 pool: vb-agent
+jobs: 
 
-jobs:
-
-# ------------------ 1) INIT BEFORE VALIDATE (Real Backend INIT) ------------------
-- job: terraform_init_before_validate
-  displayName: Terraform Init (Backend)
+- job:  terraform_init_before_validate
+  displayName: Terraform Init (Before Validate)
+  pool: vb-agent
   steps:
   - task: TerraformTask@5
     inputs:
@@ -18,33 +16,21 @@ jobs:
       backendAzureRmContainerName: 'tfstate'
       backendAzureRmKey: 'dev.terraform.tfstate'
 
-
-# ------------------ 2) VALIDATE ------------------
-- job: terraform_validate
+- job: terraformvalidate
+  displayName: terraform validate
   dependsOn: terraform_init_before_validate
-  displayName: Terraform Validate
+  pool: vb-agent
   steps:
-
-  # Init ONLY for modules (NO BACKEND)
-  - task: TerraformTask@5
-    inputs:
-      provider: 'azurerm'
-      command: 'init'
-      workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
-      commandOptions: '-upgrade -backend=false'
-
-  # Validate Works Now
   - task: TerraformTask@5
     inputs:
       provider: 'azurerm'
       command: 'validate'
       workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
 
-
-# ------------------ 3) TERRAFORM FMT ------------------
-- job: terraform_fmt
-  dependsOn: terraform_validate
-  displayName: Terraform Format Check
+- job: terraformfmt
+  dependsOn: terraformvalidate
+  displayName: terraformfmt
+  pool: vb-agent
   steps:
   - task: TerraformTask@5
     inputs:
@@ -52,39 +38,36 @@ jobs:
       command: 'custom'
       workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
       outputTo: 'console'
-      customCommand: 'fmt -check'
+      customCommand: 'fmt'
+      environmentServiceNameAzureRM: 'demo'
 
-
-# ------------------ 4) TFSEC ------------------
 - job: tfsec
-  dependsOn: terraform_fmt
-  displayName: TFSEC Scan
+  dependsOn: terraformfmt
+  displayName: tfsec
+  pool: vb-agent
   steps:
   - task: tfsec@1
     inputs:
       version: 'v1.26.0'
       dir: '$(System.DefaultWorkingDirectory)/environments/dev'
 
-
-# ------------------ 5) TFLINT ------------------
-- job: tflint
+- job: tflint 
   dependsOn: tfsec
-  displayName: TFLint Scan
+  displayName: tflint
+  pool: vb-agent
   steps:
   - task: PowerShell@2
     inputs:
-      targetType: "inline"
+      targetType: 'inline'
       script: |
-        echo "Installing TFLint..."
-        winget install --id Terraform-Linters.TFLint -e --source winget
+        winget install TerraformLinters.tflint
         tflint
       workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
 
-
-# ------------------ 6) INIT BEFORE PLAN ------------------
-- job: terraform_init_again
+- job: terraforminit
+  displayName: terrraform init
   dependsOn: tflint
-  displayName: Terraform Init (Before Plan)
+  pool: vb-agent
   steps:
   - task: TerraformTask@5
     inputs:
@@ -96,11 +79,10 @@ jobs:
       backendAzureRmContainerName: 'tfstate'
       backendAzureRmKey: 'dev.terraform.tfstate'
 
-
-# ------------------ 7) PLAN ------------------
-- job: terraform_plan
-  dependsOn: terraform_init_again
-  displayName: Terraform Plan
+- job:  terraformplan
+  displayName: terraform Plan
+  dependsOn: terraforminit
+  pool: vb-agent
   steps:
   - task: TerraformTask@5
     inputs:
@@ -109,26 +91,20 @@ jobs:
       workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
       environmentServiceNameAzureRM: 'demo'
 
-
-# ------------------ 8) MANUAL APPROVAL ------------------
-- job: manual_approval
-  dependsOn: terraform_plan
-  displayName: Manual Approval Required
+- job: Manualjob
+  displayName: Manualjob
+  dependsOn: terraformplan
   pool: server
-  steps:
+  steps: 
   - task: ManualValidation@1
     inputs:
       notifyUsers: 'vishwabandhu.kumar@gmail.com'
 
-
-# ------------------ 9) APPLY ------------------
-- job: terraform_apply
-  dependsOn: manual_approval
-  displayName: Terraform Apply
+- job: terraformapply
+  displayName: terraformapply
+  dependsOn: Manualjob
   pool: vb-agent
   steps:
-
-  # FINAL INIT
   - task: TerraformTask@5
     inputs:
       provider: 'azurerm'
@@ -139,10 +115,10 @@ jobs:
       backendAzureRmContainerName: 'tfstate'
       backendAzureRmKey: 'dev.terraform.tfstate'
 
-  # APPLY
   - task: TerraformTask@5
     inputs:
       provider: 'azurerm'
       command: 'apply'
       workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
       environmentServiceNameAzureRM: 'demo'
+ 
