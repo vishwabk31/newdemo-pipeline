@@ -65,7 +65,7 @@ jobs:
 
 - job:  terraformplan
   displayName: terraform Plan
-  dependsOn: init
+  dependsOn: terraforminit
   pool: vb-agent
   steps:
   - task: TerraformTask@5
