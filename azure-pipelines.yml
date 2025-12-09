@@ -58,8 +58,9 @@ jobs:
     inputs:
       targetType: 'inline'
       script: |
-        winget install TerraformLinters.tflint -e --silent
-        tflint
+        Invoke-WebRequest -Uri "https://raw.githubusercontent.com/terraform-linters/tflint/master/install.ps1" -OutFile "install.ps1"
+        powershell -ExecutionPolicy Bypass -File .\install.ps1
+        tflint --version
       workingDirectory: '$(System.DefaultWorkingDirectory)/environments/dev'
 
 
