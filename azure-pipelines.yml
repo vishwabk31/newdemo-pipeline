@@ -10,7 +10,6 @@ stages:
   - job: terraformvalidate
     displayName: terraform validate
     steps:
-
     - task: TerraformTask@5
       displayName: Terraform Init
       inputs:
@@ -24,7 +23,6 @@ stages:
 
     - task: TerraformTask@5
       displayName: Terraform Validate
-      
       inputs:
         provider: 'azurerm'
         command: 'validate'
