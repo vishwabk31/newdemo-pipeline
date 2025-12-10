@@ -8,10 +8,18 @@ variables:      # pipeline-level
   # SERVICE_CONNECTION_NAME: 'demo'
 
 parameters:
-  - name: myString
-    type: string
-    default: a string
-
+  - name: Scanning
+    displayName: Scanning karna hai?
+    type: boolean
+    default: false
+  - name: plan
+    displayName: plan chalana hai?
+    type: boolean
+    default: false    
+  - name: apply
+    displayName: Apply chalana hai?
+    type: boolean
+    default: false
 stages:
 - stage: PreCommit
   displayName: Pre-Commit
