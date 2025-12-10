@@ -7,6 +7,10 @@ variables:      # pipeline-level
   # WORK_DIR: '$(System.DefaultWorkingDirectory)/environments/dev'
   # SERVICE_CONNECTION_NAME: 'demo'
 
+parameters:
+  - name: myString
+    type: string
+    default: a string
 
 stages:
 - stage: PreCommit
