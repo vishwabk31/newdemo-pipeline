@@ -3,8 +3,10 @@ pool: vb-agent
 trigger: none
 
 variables:      # pipeline-level
-  WORK_DIR: '$(System.DefaultWorkingDirectory)/environments/dev'
-  SERVICE_CONNECTION_NAME: 'demo'
+- group: demo-vb
+  # WORK_DIR: '$(System.DefaultWorkingDirectory)/environments/dev'
+  # SERVICE_CONNECTION_NAME: 'demo'
+
 
 stages:
 - stage: PreCommit
