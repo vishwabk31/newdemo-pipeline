@@ -2,13 +2,13 @@ pool: vb-agent
 
 trigger: none
 
-# parameters:
-#   - name: env
-#     displayName: environments
-#     type: string
-#     values:
-#     - dev
-#     - prod
+parameters:
+  - name: env
+    displayName: environments
+    type: string
+    values:
+    - dev
+    - prod
 
 variables:      # pipeline-level
 - group: demo-vb
