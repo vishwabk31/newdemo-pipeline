@@ -14,9 +14,8 @@ variables:
 - group: demo-vb
 - name: WORK_DIR
   value: '$(System.DefaultWorkingDirectory)/environments/$(parameters.env)'
-
-- name: SERVICE_CONNECTION_NAME
-  value: 'demo'
+# - name: SERVICE_CONNECTION_NAME
+#   value: 'demo'
 
 stages:
 
@@ -35,7 +34,7 @@ stages:
         provider: 'azurerm'
         command: 'init'
         workingDirectory: '$(WORK_DIR)'
-        backendServiceArm: '$(SERVICE_CONNECTION_NAME)'
+        backendServiceArm: 'demo'
         backendAzureRmStorageAccountName: 'rockbackend032'
         backendAzureRmContainerName: 'tfstate'
         backendAzureRmKey: '$(parameters.env).terraform.tfstate'
@@ -58,7 +57,7 @@ stages:
         workingDirectory: '$(WORK_DIR)'
         outputTo: 'console'
         customCommand: 'fmt'
-        environmentServiceNameAzureRM: '$(SERVICE_CONNECTION_NAME)'
+        environmentServiceNameAzureRM: 'demo'
 
   - job: tfsec
     dependsOn: terraformfmt
@@ -85,7 +84,7 @@ stages:
         provider: 'azurerm'
         command: 'init'
         workingDirectory: '$(WORK_DIR)'
-        backendServiceArm: '$(SERVICE_CONNECTION_NAME)'
+        backendServiceArm: 'demo'
         backendAzureRmStorageAccountName: 'rockbackend032'
         backendAzureRmContainerName: 'tfstate'
         backendAzureRmKey: '$(parameters.env).terraform.tfstate'
@@ -96,7 +95,7 @@ stages:
         provider: 'azurerm'
         command: 'plan'
         workingDirectory: '$(WORK_DIR)'
-        environmentServiceNameAzureRM: '$(SERVICE_CONNECTION_NAME)'
+        environmentServiceNameAzureRM: 'demo'
 
 # -------------------- MANUAL APPROVAL --------------------
 - stage: PreApproval
@@ -129,7 +128,7 @@ stages:
         provider: 'azurerm'
         command: 'init'
         workingDirectory: '$(WORK_DIR)'
-        backendServiceArm: '$(SERVICE_CONNECTION_NAME)'
+        backendServiceArm: 'demo'
         backendAzureRmStorageAccountName: 'rockbackend032'
         backendAzureRmContainerName: 'tfstate'
         backendAzureRmKey: '$(parameters.env).terraform.tfstate'
@@ -140,4 +139,4 @@ stages:
         provider: 'azurerm'
         command: 'apply'
         workingDirectory: '$(WORK_DIR)'
-        environmentServiceNameAzureRM: '$(SERVICE_CONNECTION_NAME)'
+        environmentServiceNameAzureRM: 'demo'
