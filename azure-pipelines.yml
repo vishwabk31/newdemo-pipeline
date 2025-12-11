@@ -7,24 +7,23 @@ parameters:
     displayName: environments
     type: string
     values:
-      - dev
-      - prod
+    - dev
+    - prod
 
-variables:
+variables:      # pipeline-level
 - group: demo-vb
 - name: WORK_DIR
-  value: '$(System.DefaultWorkingDirectory)/environments/$(parameters.env)'
+  value: '$(System.DefaultWorkingDirectory)/environments/dev'
 
 - name: SERVICE_CONNECTION_NAME
   value: 'demo'
 
-stages:
 
-# -------------------- PRE-COMMIT --------------------
+
+stages:
 - stage: PreCommit
   displayName: Pre-Commit
   pool: vb-agent
-
   jobs:
   - job: terraformvalidate
     displayName: terraform validate
@@ -38,7 +37,7 @@ stages:
         backendServiceArm: '$(SERVICE_CONNECTION_NAME)'
         backendAzureRmStorageAccountName: 'rockbackend032'
         backendAzureRmContainerName: 'tfstate'
-        backendAzureRmKey: '$(parameters.env).terraform.tfstate'
+        backendAzureRmKey: 'dev.terraform.tfstate'
 
     - task: TerraformTask@5
       displayName: Terraform Validate
@@ -58,7 +57,7 @@ stages:
         workingDirectory: '$(WORK_DIR)'
         outputTo: 'console'
         customCommand: 'fmt'
-        environmentServiceNameAzureRM: '$(SERVICE_CONNECTION_NAME)'
+        environmentServiceNameAzureRM: 'demo'
 
   - job: tfsec
     dependsOn: terraformfmt
@@ -69,15 +68,14 @@ stages:
         version: 'v1.26.0'
         dir: '$(WORK_DIR)'
 
-# -------------------- PLAN --------------------
 - stage: plan
   displayName: plan
   dependsOn: PreCommit
   pool: vb-agent
-
   jobs:
   - job: terraformplan
     displayName: terraform plan
+    pool: vb-agent
     steps:
     - task: TerraformTask@5
       displayName: Terraform Init for Plan
@@ -88,7 +86,7 @@ stages:
         backendServiceArm: '$(SERVICE_CONNECTION_NAME)'
         backendAzureRmStorageAccountName: 'rockbackend032'
         backendAzureRmContainerName: 'tfstate'
-        backendAzureRmKey: '$(parameters.env).terraform.tfstate'
+        backendAzureRmKey: 'dev.terraform.tfstate'
 
     - task: TerraformTask@5
       displayName: Terraform Plan
@@ -96,14 +94,12 @@ stages:
         provider: 'azurerm'
         command: 'plan'
         workingDirectory: '$(WORK_DIR)'
-        environmentServiceNameAzureRM: '$(SERVICE_CONNECTION_NAME)'
+        environmentServiceNameAzureRM: 'demo'
 
-# -------------------- MANUAL APPROVAL --------------------
 - stage: PreApproval
   displayName: Pre-Approval
   dependsOn: plan
   pool: server
-
   jobs:
   - job: Manualjob
     displayName: Manual Approval
@@ -113,15 +109,14 @@ stages:
       inputs:
         notifyUsers: 'vishwabandhu.kumar@gmail.com'
 
-# -------------------- APPLY --------------------
 - stage: apply
   displayName: apply
   dependsOn: PreApproval
   pool: vb-agent
-
   jobs:
   - job: terraformapply
     displayName: terraform apply
+    pool: vb-agent
     steps:
     - task: TerraformTask@5
       displayName: Terraform Init for Apply
@@ -132,7 +127,7 @@ stages:
         backendServiceArm: '$(SERVICE_CONNECTION_NAME)'
         backendAzureRmStorageAccountName: 'rockbackend032'
         backendAzureRmContainerName: 'tfstate'
-        backendAzureRmKey: '$(parameters.env).terraform.tfstate'
+        backendAzureRmKey: 'dev.terraform.tfstate'
 
     - task: TerraformTask@5
       displayName: Terraform Apply
@@ -140,4 +135,4 @@ stages:
         provider: 'azurerm'
         command: 'apply'
         workingDirectory: '$(WORK_DIR)'
-        environmentServiceNameAzureRM: '$(SERVICE_CONNECTION_NAME)'
+        environmentServiceNameAzureRM: 'demo'
