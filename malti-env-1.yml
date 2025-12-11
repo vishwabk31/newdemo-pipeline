@@ -13,7 +13,7 @@ parameters:
 # Backend Configuration
 # ==========================
 variables:
-  stateResourceGroup: "rock-rg"               # <-- CHANGE THIS
+  stateResourceGroup: "rock_backend-vbk"               # <-- CHANGE THIS
   stateStorageAccount: "rockbackend032"       # <-- CHANGE THIS
   stateContainer: "tfstate"                   # <-- CHANGE THIS
   serviceConnection: "demo"                   # <-- CHANGE THIS
