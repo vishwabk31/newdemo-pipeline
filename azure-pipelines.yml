@@ -13,7 +13,7 @@ parameters:
 variables:      # pipeline-level
 - group: demo-vb
 - name: WORK_DIR
-  value: '$(System.DefaultWorkingDirectory)/environments/dev'
+  value: '$(System.DefaultWorkingDirectory)/environments/${{ parameters.env }}'
 
 - name: SERVICE_CONNECTION_NAME
   value: 'demo'
