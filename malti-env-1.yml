@@ -1,5 +1,4 @@
 trigger: none
-
 pool: vb-agent
 
 parameters:
@@ -10,121 +9,132 @@ parameters:
       - dev
       - prod
 
+# ==========================
+# Backend Configuration
+# ==========================
 variables:
-- group: demo-vb
+  stateResourceGroup: "rock-rg"               # <-- CHANGE THIS
+  stateStorageAccount: "rockbackend032"       # <-- CHANGE THIS
+  stateContainer: "tfstate"                   # <-- CHANGE THIS
+  serviceConnection: "demo"                   # <-- CHANGE THIS
 
-- name: SERVICE_CONNECTION_NAME
-  value: 'demo'
 
-- name: WORK_DIR
-  value: '$(System.DefaultWorkingDirectory)/environments/${{ parameters.env }}'
-
-# =======================================================
-# PRE-COMMIT STAGE
-# =======================================================
 stages:
 
+# ==========================
+# PRE-COMMIT STAGE
+# ==========================
 - stage: PreCommit
   displayName: Pre-Commit
   pool: vb-agent
 
   jobs:
-
-  # ------------ VALIDATE ------------
   - job: terraformvalidate
-    displayName: Terraform Validate
+    displayName: terraform validate
     steps:
+
+    # Install Terraform
+    - task: ms-devlabs.custom-terraform-tasks.custom-terraform-installer-task.TerraformInstaller@0
+      inputs:
+        terraformVersion: '1.6.6'
+
+    # Terraform INIT
     - task: TerraformTask@5
       displayName: Terraform Init
       inputs:
-        provider: azurerm
-        command: init
-        workingDirectory: '$(WORK_DIR)'
-        backendServiceArm: $(SERVICE_CONNECTION_NAME)
-
-        # Backend Required Fields
-        backendAzureRmResourceGroupName: $(TF_STATE_RG)
-        backendAzureRmStorageAccountName: $(TF_STATE_STORAGE)
-        backendAzureRmContainerName: $(TF_STATE_CONTAINER)
+        provider: 'azurerm'
+        command: 'init'
+        workingDirectory: '$(System.DefaultWorkingDirectory)/environments/${{ parameters.env }}'
+        backendServiceArm: '$(serviceConnection)'
+        backendAzureRmResourceGroupName: '$(stateResourceGroup)'
+        backendAzureRmStorageAccountName: '$(stateStorageAccount)'
+        backendAzureRmContainerName: '$(stateContainer)'
         backendAzureRmKey: '${{ parameters.env }}.tfstate'
 
+    # Terraform Validate
     - task: TerraformTask@5
       displayName: Terraform Validate
       inputs:
-        provider: azurerm
-        command: validate
-        workingDirectory: '$(WORK_DIR)'
+        provider: 'azurerm'
+        command: 'validate'
+        workingDirectory: '$(System.DefaultWorkingDirectory)/environments/${{ parameters.env }}'
 
 
-  # ------------ FMT ------------
   - job: terraformfmt
     dependsOn: terraformvalidate
-    displayName: Terraform Fmt
+    displayName: terraform fmt
     steps:
-    - task: TerraformTask@5
-      displayName: Terraform FMT
-      inputs:
-        provider: azurerm
-        command: custom
-        workingDirectory: '$(WORK_DIR)'
-        customCommand: fmt
-        outputTo: console
 
-  # ------------ TFSEC ------------
+    - task: TerraformTask@5
+      inputs:
+        provider: 'azurerm'
+        command: 'custom'
+        workingDirectory: '$(System.DefaultWorkingDirectory)/environments/${{ parameters.env }}'
+        outputTo: 'console'
+        customCommand: 'fmt'
+        environmentServiceNameAzureRM: '$(serviceConnection)'
+
+
   - job: tfsec
     dependsOn: terraformfmt
-    displayName: Tfsec Scan
+    displayName: Tfsec
     steps:
-    - task: tfsec@1
+
+    - task: ms-devlabs.tfsec.tfsec@1
       inputs:
-        version: latest
-        dir: '$(WORK_DIR)'
+        version: 'v1.26.0'
+        dir: '$(System.DefaultWorkingDirectory)/environments/${{ parameters.env }}'
 
 
-# =======================================================
+# ==========================
 # PLAN STAGE
-# =======================================================
+# ==========================
 - stage: plan
-  displayName: Terraform Plan
+  displayName: plan
   dependsOn: PreCommit
   pool: vb-agent
 
   jobs:
   - job: terraformplan
-    displayName: Terraform Plan Job
+    displayName: terraform plan
     steps:
-    - task: TerraformTask@5
-      displayName: Init Before Plan
+
+    - task: ms-devlabs.custom-terraform-tasks.custom-terraform-installer-task.TerraformInstaller@0
       inputs:
-        provider: azurerm
-        command: init
-        workingDirectory: '$(WORK_DIR)'
-        backendServiceArm: $(SERVICE_CONNECTION_NAME)
-        backendAzureRmResourceGroupName: $(TF_STATE_RG)
-        backendAzureRmStorageAccountName: $(TF_STATE_STORAGE)
-        backendAzureRmContainerName: $(TF_STATE_CONTAINER)
+        terraformVersion: '1.6.6'
+
+    - task: TerraformTask@5
+      displayName: Terraform Init for Plan
+      inputs:
+        provider: 'azurerm'
+        command: 'init'
+        workingDirectory: '$(System.DefaultWorkingDirectory)/environments/${{ parameters.env }}'
+        backendServiceArm: '$(serviceConnection)'
+        backendAzureRmResourceGroupName: '$(stateResourceGroup)'
+        backendAzureRmStorageAccountName: '$(stateStorageAccount)'
+        backendAzureRmContainerName: '$(stateContainer)'
         backendAzureRmKey: '${{ parameters.env }}.tfstate'
 
     - task: TerraformTask@5
       displayName: Terraform Plan
       inputs:
-        provider: azurerm
-        command: plan
-        workingDirectory: '$(WORK_DIR)'
-        environmentServiceNameAzureRM: $(SERVICE_CONNECTION_NAME)
+        provider: 'azurerm'
+        command: 'plan'
+        workingDirectory: '$(System.DefaultWorkingDirectory)/environments/${{ parameters.env }}'
+        environmentServiceNameAzureRM: '$(serviceConnection)'
 
 
-# =======================================================
-# MANUAL APPROVAL
-# =======================================================
+# ==========================
+# APPROVAL STAGE
+# ==========================
 - stage: PreApproval
-  displayName: Manual Approval
+  displayName: Pre-Approval
   dependsOn: plan
   pool: server
 
   jobs:
-  - job: ApproveJob
-    displayName: Wait for Approval
+  - job: Manualjob
+    displayName: Manual Approval
     pool: server
     steps:
     - task: ManualValidation@1
@@ -132,34 +142,39 @@ stages:
         notifyUsers: 'vishwabandhu.kumar@gmail.com'
 
 
-# =======================================================
+# ==========================
 # APPLY STAGE
-# =======================================================
+# ==========================
 - stage: apply
-  displayName: Terraform Apply
+  displayName: apply
   dependsOn: PreApproval
   pool: vb-agent
 
   jobs:
   - job: terraformapply
-    displayName: Terraform Apply Job
+    displayName: terraform apply
     steps:
-    - task: TerraformTask@5
-      displayName: Init Before Apply
+
+    - task: ms-devlabs.custom-terraform-tasks.custom-terraform-installer-task.TerraformInstaller@0
       inputs:
-        provider: azurerm
-        command: init
-        workingDirectory: '$(WORK_DIR)'
-        backendServiceArm: $(SERVICE_CONNECTION_NAME)
-        backendAzureRmResourceGroupName: $(TF_STATE_RG)
-        backendAzureRmStorageAccountName: $(TF_STATE_STORAGE)
-        backendAzureRmContainerName: $(TF_STATE_CONTAINER)
+        terraformVersion: '1.6.6'
+
+    - task: TerraformTask@5
+      displayName: Terraform Init for Apply
+      inputs:
+        provider: 'azurerm'
+        command: 'init'
+        workingDirectory: '$(System.DefaultWorkingDirectory)/environments/${{ parameters.env }}'
+        backendServiceArm: '$(serviceConnection)'
+        backendAzureRmResourceGroupName: '$(stateResourceGroup)'
+        backendAzureRmStorageAccountName: '$(stateStorageAccount)'
+        backendAzureRmContainerName: '$(stateContainer)'
         backendAzureRmKey: '${{ parameters.env }}.tfstate'
 
     - task: TerraformTask@5
       displayName: Terraform Apply
       inputs:
-        provider: azurerm
-        command: apply
-        workingDirectory: '$(WORK_DIR)'
-        environmentServiceNameAzureRM: $(SERVICE_CONNECTION_NAME)
+        provider: 'azurerm'
+        command: 'apply'
+        workingDirectory: '$(System.DefaultWorkingDirectory)/environments/${{ parameters.env }}'
+        environmentServiceNameAzureRM: '$(serviceConnection)'
