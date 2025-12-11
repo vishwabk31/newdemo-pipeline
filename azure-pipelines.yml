@@ -2,24 +2,24 @@ pool: vb-agent
 
 trigger: none
 
+parameters:
+  - name: env
+    displayName: environments
+    type: string
+    values:
+    - dev
+    - prod
+
 variables:      # pipeline-level
 - group: demo-vb
-  # WORK_DIR: '$(System.DefaultWorkingDirectory)/environments/dev'
-  # SERVICE_CONNECTION_NAME: 'demo'
+- name: WORK_DIR
+  value: '$(System.DefaultWorkingDirectory)/environments/${parameters.dev}}'
 
-parameters:
-  - name: Scanning
-    displayName: Scanning karna hai?
-    type: boolean
-    default: false
-  - name: plan
-    displayName: plan chalana hai?
-    type: boolean
-    default: false    
-  - name: apply
-    displayName: Apply chalana hai?
-    type: boolean
-    default: false
+- name: SERVICE_CONNECTION_NAME
+ value: 'demo'
+
+
+
 stages:
 - stage: PreCommit
   displayName: Pre-Commit
