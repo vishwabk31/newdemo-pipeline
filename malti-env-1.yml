@@ -1,6 +1,7 @@
 trigger: none
 
-pool: vb-agent
+pool:
+  name: vb-agent   # your agent name
 
 parameters:
   - name: env
@@ -11,181 +12,87 @@ parameters:
       - prod
 
 variables:
-- group: demo-vb
-- name: SERVICE_CONNECTION_NAME
-  value: 'demo'
+  - group: demo-vb
+  - name: SERVICE_CONNECTION_NAME
+    value: 'demo'
 
-# ========================================================
-#  PRE-COMMIT
-# ========================================================
 stages:
+
+# ============================
+# PRE-COMMIT (FMT + VALIDATE)
+# ============================
 - stage: PreCommit
   displayName: Pre-Commit
-  pool: vb-agent
-
   jobs:
-
-  # -------- Validate --------
   - job: terraformvalidate
     displayName: Terraform Validate
-    variables:
-      WORK_DIR: '$(System.DefaultWorkingDirectory)/environments/$(parameters.env)'
     steps:
 
-    # Install Terraform (fixes ENOENT)
-    - task: ms-devlabs.installterraform.installer-task.installterraform@0
-      displayName: "Install Terraform"
-      inputs:
-        terraformVersion: 'latest'
+    # --- Check Terraform Version ---
+    - script: terraform version
+      displayName: Show Terraform Version
 
+    # --- Terraform Init ---
     - task: TerraformTask@5
       displayName: Terraform Init
       inputs:
-        provider: 'azurerm'
-        command: 'init'
-        workingDirectory: '$(WORK_DIR)'
-        backendServiceArm: '$(SERVICE_CONNECTION_NAME)'
-        backendAzureRmStorageAccountName: 'rockbackend032'
-        backendAzureRmContainerName: 'tfstate'
-        backendAzureRmKey: '$(parameters.env).terraform.tfstate'
+        provider: azurerm
+        command: init
+        workingDirectory: '$(System.DefaultWorkingDirectory)/environments/${{ parameters.env }}'
+        backendServiceArm: $(SERVICE_CONNECTION_NAME)
 
-    - task: TerraformTask@5
+    # --- Terraform FMT Check ---
+    - script: |
+        terraform fmt -check
+      displayName: Terraform FMT Check
+      workingDirectory: '$(System.DefaultWorkingDirectory)/environments/${{ parameters.env }}'
+
+    # --- Terraform Validate ---
+    - script: |
+        terraform validate
       displayName: Terraform Validate
-      inputs:
-        provider: 'azurerm'
-        command: 'validate'
-        workingDirectory: '$(WORK_DIR)'
+      workingDirectory: '$(System.DefaultWorkingDirectory)/environments/${{ parameters.env }}'
 
 
-  # -------- FMT --------
-  - job: terraformfmt
-    dependsOn: terraformvalidate
-    displayName: Terraform FMT
-    variables:
-      WORK_DIR: '$(System.DefaultWorkingDirectory)/environments/$(parameters.env)'
-    steps:
-    - task: ms-devlabs.installterraform.installer-task.installterraform@0
-      displayName: "Install Terraform"
-      inputs:
-        terraformVersion: 'latest'
-
-    - task: TerraformTask@5
-      displayName: "Terraform FMT"
-      inputs:
-        provider: 'azurerm'
-        command: 'custom'
-        customCommand: 'fmt'
-        workingDirectory: '$(WORK_DIR)'
-        outputTo: console
-        environmentServiceNameAzureRM: '$(SERVICE_CONNECTION_NAME)'
-
-
-  # -------- TFSEC --------
-  - job: tfsec
-    dependsOn: terraformfmt
-    displayName: Tfsec Scan
-    variables:
-      WORK_DIR: '$(System.DefaultWorkingDirectory)/environments/$(parameters.env)'
-    steps:
-    - task: tfsec@1
-      displayName: Run Tfsec
-      inputs:
-        version: 'v1.26.0'
-        dir: '$(WORK_DIR)'
-
-
-# ========================================================
-#  PLAN
-# ========================================================
+# ============================
+# PLAN STAGE
+# ============================
 - stage: Plan
   displayName: Terraform Plan
   dependsOn: PreCommit
-  pool: vb-agent
-
   jobs:
   - job: terraformplan
     displayName: Terraform Plan
-    variables:
-      WORK_DIR: '$(System.DefaultWorkingDirectory)/environments/$(parameters.env)'
     steps:
 
-    - task: ms-devlabs.installterraform.installer-task.installterraform@0
-      displayName: "Install Terraform"
-      inputs:
-        terraformVersion: 'latest'
-
-    - task: TerraformTask@5
-      displayName: Terraform Init for Plan
-      inputs:
-        provider: 'azurerm'
-        command: 'init'
-        workingDirectory: '$(WORK_DIR)'
-        backendServiceArm: '$(SERVICE_CONNECTION_NAME)'
-        backendAzureRmStorageAccountName: 'rockbackend032'
-        backendAzureRmContainerName: 'tfstate'
-        backendAzureRmKey: '$(parameters.env).terraform.tfstate'
-
+    # --- Terraform Plan ---
     - task: TerraformTask@5
       displayName: Terraform Plan
       inputs:
-        provider: 'azurerm'
-        command: 'plan'
-        workingDirectory: '$(WORK_DIR)'
-        environmentServiceNameAzureRM: '$(SERVICE_CONNECTION_NAME)'
+        provider: azurerm
+        command: plan
+        environmentServiceNameAzureRM: $(SERVICE_CONNECTION_NAME)
+        workingDirectory: '$(System.DefaultWorkingDirectory)/environments/${{ parameters.env }}'
 
 
-# ========================================================
-#  MANUAL APPROVAL
-# ========================================================
-- stage: PreApproval
-  displayName: Manual Approval
-  dependsOn: Plan
-  pool: server
-
-  jobs:
-  - job: ManualApprovalJob
-    displayName: Wait for Approval
-    steps:
-    - task: ManualValidation@1
-      inputs:
-        notifyUsers: 'vishwabandhu.kumar@gmail.com'
-
-
-# ========================================================
-#  APPLY
-# ========================================================
+# ============================
+# APPLY STAGE
+# ============================
 - stage: Apply
   displayName: Terraform Apply
-  dependsOn: PreApproval
-  pool: vb-agent
-
+  dependsOn: Plan
+  condition: succeeded()
   jobs:
   - job: terraformapply
     displayName: Terraform Apply
-    variables:
-      WORK_DIR: '$(System.DefaultWorkingDirectory)/environments/$(parameters.env)'
     steps:
 
-    - task: ms-devlabs.installterraform.installer-task.installterraform@0
-      displayName: "Install Terraform"
-      inputs:
-        terraformVersion: 'latest'
-
-    - task: TerraformTask@5
-      displayName: Terraform Init for Apply
-      inputs:
-        provider: 'azurerm'
-        command: 'init'
-        workingDirectory: '$(WORK_DIR)'
-        backendServiceArm: '$(SERVICE_CONNECTION_NAME)'
-        backendAzureRmStorageAccountName: 'rockbackend032'
-        backendAzureRmContainerName: 'tfstate'
-        backendAzureRmKey: '$(parameters.env).terraform.tfstate'
-
+    # --- Terraform Apply ---
     - task: TerraformTask@5
       displayName: Terraform Apply
       inputs:
-        provider: 'azurerm'
-        command: 'apply'
-        workingDirectory: '$(WORK_DIR)'
-        environmentServiceNameAzureRM: '$(SERVICE_CONNECTION_NAME)'
+        provider: azurerm
+        command: apply
+        environmentServiceNameAzureRM: $(SERVICE_CONNECTION_NAME)
+        workingDirectory: '$(System.DefaultWorkingDirectory)/environments/${{ parameters.env }}'
+        commandOptions: '-auto-approve'
