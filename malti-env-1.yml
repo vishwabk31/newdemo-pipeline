@@ -1,138 +1,165 @@
-pool: vb-agent
-
 trigger: none
+
+pool: vb-agent
 
 parameters:
   - name: env
-    displayName: environments
+    displayName: Choose Environment
     type: string
     values:
-    - dev
-    - prod
+      - dev
+      - prod
 
-variables:      # pipeline-level
+variables:
 - group: demo-vb
-- name: WORK_DIR
-  value: '$(System.DefaultWorkingDirectory)/environments/${parameters.dev}}'
 
 - name: SERVICE_CONNECTION_NAME
- value: 'demo'
+  value: 'demo'
 
+- name: WORK_DIR
+  value: '$(System.DefaultWorkingDirectory)/environments/${{ parameters.env }}'
 
-
+# =======================================================
+# PRE-COMMIT STAGE
+# =======================================================
 stages:
+
 - stage: PreCommit
   displayName: Pre-Commit
   pool: vb-agent
+
   jobs:
+
+  # ------------ VALIDATE ------------
   - job: terraformvalidate
-    displayName: terraform validate
+    displayName: Terraform Validate
     steps:
     - task: TerraformTask@5
       displayName: Terraform Init
       inputs:
-        provider: 'azurerm'
-        command: 'init'
+        provider: azurerm
+        command: init
         workingDirectory: '$(WORK_DIR)'
-        backendServiceArm: '$(SERVICE_CONNECTION_NAME)'
-        backendAzureRmStorageAccountName: 'rockbackend032'
-        backendAzureRmContainerName: 'tfstate'
-        backendAzureRmKey: 'dev.terraform.tfstate'
+        backendServiceArm: $(SERVICE_CONNECTION_NAME)
+
+        # Backend Required Fields
+        backendAzureRmResourceGroupName: $(TF_STATE_RG)
+        backendAzureRmStorageAccountName: $(TF_STATE_STORAGE)
+        backendAzureRmContainerName: $(TF_STATE_CONTAINER)
+        backendAzureRmKey: '${{ parameters.env }}.tfstate'
 
     - task: TerraformTask@5
       displayName: Terraform Validate
       inputs:
-        provider: 'azurerm'
-        command: 'validate'
+        provider: azurerm
+        command: validate
         workingDirectory: '$(WORK_DIR)'
 
+
+  # ------------ FMT ------------
   - job: terraformfmt
     dependsOn: terraformvalidate
-    displayName: terraform fmt
+    displayName: Terraform Fmt
     steps:
     - task: TerraformTask@5
+      displayName: Terraform FMT
       inputs:
-        provider: 'azurerm'
-        command: 'custom'
+        provider: azurerm
+        command: custom
         workingDirectory: '$(WORK_DIR)'
-        outputTo: 'console'
-        customCommand: 'fmt'
-        environmentServiceNameAzureRM: 'demo'
+        customCommand: fmt
+        outputTo: console
 
+  # ------------ TFSEC ------------
   - job: tfsec
     dependsOn: terraformfmt
-    displayName: Tfsec
+    displayName: Tfsec Scan
     steps:
     - task: tfsec@1
       inputs:
-        version: 'v1.26.0'
+        version: latest
         dir: '$(WORK_DIR)'
 
+
+# =======================================================
+# PLAN STAGE
+# =======================================================
 - stage: plan
-  displayName: plan
+  displayName: Terraform Plan
   dependsOn: PreCommit
   pool: vb-agent
+
   jobs:
   - job: terraformplan
-    displayName: terraform plan
-    pool: vb-agent
+    displayName: Terraform Plan Job
     steps:
     - task: TerraformTask@5
-      displayName: Terraform Init for Plan
+      displayName: Init Before Plan
       inputs:
-        provider: 'azurerm'
-        command: 'init'
+        provider: azurerm
+        command: init
         workingDirectory: '$(WORK_DIR)'
-        backendServiceArm: '$(SERVICE_CONNECTION_NAME)'
-        backendAzureRmStorageAccountName: 'rockbackend032'
-        backendAzureRmContainerName: 'tfstate'
-        backendAzureRmKey: 'dev.terraform.tfstate'
+        backendServiceArm: $(SERVICE_CONNECTION_NAME)
+        backendAzureRmResourceGroupName: $(TF_STATE_RG)
+        backendAzureRmStorageAccountName: $(TF_STATE_STORAGE)
+        backendAzureRmContainerName: $(TF_STATE_CONTAINER)
+        backendAzureRmKey: '${{ parameters.env }}.tfstate'
 
     - task: TerraformTask@5
       displayName: Terraform Plan
       inputs:
-        provider: 'azurerm'
-        command: 'plan'
+        provider: azurerm
+        command: plan
         workingDirectory: '$(WORK_DIR)'
-        environmentServiceNameAzureRM: 'demo'
+        environmentServiceNameAzureRM: $(SERVICE_CONNECTION_NAME)
 
+
+# =======================================================
+# MANUAL APPROVAL
+# =======================================================
 - stage: PreApproval
-  displayName: Pre-Approval
+  displayName: Manual Approval
   dependsOn: plan
   pool: server
+
   jobs:
-  - job: Manualjob
-    displayName: Manual Approval
+  - job: ApproveJob
+    displayName: Wait for Approval
     pool: server
     steps:
     - task: ManualValidation@1
       inputs:
         notifyUsers: 'vishwabandhu.kumar@gmail.com'
 
+
+# =======================================================
+# APPLY STAGE
+# =======================================================
 - stage: apply
-  displayName: apply
+  displayName: Terraform Apply
   dependsOn: PreApproval
   pool: vb-agent
+
   jobs:
   - job: terraformapply
-    displayName: terraform apply
-    pool: vb-agent
+    displayName: Terraform Apply Job
     steps:
     - task: TerraformTask@5
-      displayName: Terraform Init for Apply
+      displayName: Init Before Apply
       inputs:
-        provider: 'azurerm'
-        command: 'init'
+        provider: azurerm
+        command: init
         workingDirectory: '$(WORK_DIR)'
-        backendServiceArm: '$(SERVICE_CONNECTION_NAME)'
-        backendAzureRmStorageAccountName: 'rockbackend032'
-        backendAzureRmContainerName: 'tfstate'
-        backendAzureRmKey: 'dev.terraform.tfstate'
+        backendServiceArm: $(SERVICE_CONNECTION_NAME)
+        backendAzureRmResourceGroupName: $(TF_STATE_RG)
+        backendAzureRmStorageAccountName: $(TF_STATE_STORAGE)
+        backendAzureRmContainerName: $(TF_STATE_CONTAINER)
+        backendAzureRmKey: '${{ parameters.env }}.tfstate'
 
     - task: TerraformTask@5
       displayName: Terraform Apply
       inputs:
-        provider: 'azurerm'
-        command: 'apply'
+        provider: azurerm
+        command: apply
         workingDirectory: '$(WORK_DIR)'
-        environmentServiceNameAzureRM: 'demo'
+        environmentServiceNameAzureRM: $(SERVICE_CONNECTION_NAME)
