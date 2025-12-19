@@ -35,7 +35,7 @@ stages:
         command: 'init'
         workingDirectory: '$(WORK_DIR)'
         backendServiceArm: '$(SERVICE_CONNECTION_NAME)'
-        backendAzureRmStorageAccountName: 'rockbackend032'
+        backendAzureRmStorageAccountName: 'rockbackend'
         backendAzureRmContainerName: 'tfstate'
         backendAzureRmKey: 'dev.terraform.tfstate'
 
@@ -84,7 +84,7 @@ stages:
         command: 'init'
         workingDirectory: '$(WORK_DIR)'
         backendServiceArm: '$(SERVICE_CONNECTION_NAME)'
-        backendAzureRmStorageAccountName: 'rockbackend032'
+        backendAzureRmStorageAccountName: 'rockbackend'
         backendAzureRmContainerName: 'tfstate'
         backendAzureRmKey: 'dev.terraform.tfstate'
 
