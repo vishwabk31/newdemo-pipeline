@@ -14,7 +14,7 @@ parameters:
 # ==========================
 variables:
   stateResourceGroup: "rock_backend-vbk"               # <-- CHANGE THIS
-  stateStorageAccount: "rockbackend032"       # <-- CHANGE THIS
+  stateStorageAccount: "rockbackend"       # <-- CHANGE THIS
   stateContainer: "tfstate"                   # <-- CHANGE THIS
   serviceConnection: "demo"                   # <-- CHANGE THIS
 
