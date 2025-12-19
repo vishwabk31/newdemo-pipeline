@@ -7,7 +7,7 @@ terraform {
     }
     backend "azurerm" {
       resource_group_name = "rock_backend-vbk"
-      storage_account_name = "rockbackend031"
+      storage_account_name = "rockbackend"
       container_name = "tfstate"
       key = "dev.terraform.tfstate"
     }
